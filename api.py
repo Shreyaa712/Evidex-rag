@@ -133,3 +133,37 @@ async def upload_pdf(file: UploadFile = File(...)):
         "chunk_count": result["chunk_count"],
         "total_indexed_chunks": total_chunks,
     }
+
+
+@app.get("/documents")
+def get_documents():
+    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+
+    documents = []
+
+    for json_path in PROCESSED_DIR.glob("*.json"):
+        try:
+            with json_path.open("r", encoding="utf-8") as f:
+                paper_data = json.load(f)
+
+            metadata = paper_data.get("metadata", {})
+            chunks = paper_data.get("chunks", [])
+
+            documents.append({
+                "paper_id": paper_data.get("paper_id"),
+                "paper_name": paper_data.get("paper_name"),
+                "page_count": metadata.get("page_count", 0),
+                "chunk_count": len(chunks),
+                "status": "indexed",
+            })
+
+        except (json.JSONDecodeError, OSError):
+            continue
+
+    return {
+        "total_documents": len(documents),
+        "documents": documents,
+    }
+
+    
+
