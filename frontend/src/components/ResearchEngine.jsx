@@ -30,7 +30,7 @@ const suggestions = [
   },
 ];
 
-export default function ResearchEngine() {
+export default function ResearchEngine({ onResearchComplete }) {
   const [question, setQuestion] = useState("");
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -48,6 +48,7 @@ export default function ResearchEngine() {
     try {
       const data = await askQuestion(question.trim());
       setResult(data);
+      onResearchComplete(data);
     } catch (err) {
       setError(err.message || "Something went wrong. Please try again.");
     } finally {
@@ -59,6 +60,7 @@ export default function ResearchEngine() {
     setQuestion("");
     setResult(null);
     setError("");
+    onResearchComplete(null);
   }
 
   return (

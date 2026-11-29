@@ -12,7 +12,7 @@ import Sidebar from "./components/Sidebar";
 import ResearchEngine from "./components/ResearchEngine";
 import "./App.css";
 import ResearchLibrary from "./components/ResearchLibrary";
-
+import EvidenceExplorer from "./components/EvidenceExplorer";
 const pageDetails = {
   engine: {
     title: "Research Engine",
@@ -32,8 +32,8 @@ const pageDetails = {
 };
 
 export default function App() {
+  const [latestResearch, setLatestResearch] = useState(null);
   const [activePage, setActivePage] = useState("engine");
-
   const currentPage = pageDetails[activePage];
   const PageIcon = currentPage.icon;
 
@@ -72,20 +72,12 @@ export default function App() {
 
         <section className="page-content">
           {activePage === "engine" ? (
-            <ResearchEngine />
+            <ResearchEngine onResearchComplete={setLatestResearch} />
           ) : activePage === "library" ? (
             <ResearchLibrary />
           ) : (
-            <div className="page-heading">
-              <div className="page-icon">
-                <PageIcon size={22} />
-              </div>
-
-              <div>
-                <h1>{currentPage.title}</h1>
-                <p>{currentPage.subtitle}</p>
-              </div>
-            </div>
+            
+            <EvidenceExplorer research={latestResearch} />
           )}
         </section>
       </main>
