@@ -1,6 +1,6 @@
 
 import { useEffect, useRef, useState } from "react";
-import { uploadPDF, getDocuments } from "../services/api";
+import { uploadPDF, getDocuments, deleteDocument } from "../services/api";
 import {
   Upload,
   FileText,
@@ -15,9 +15,15 @@ import {
   BookOpen,
   Database,
 } from "lucide-react";
+import {
+  // Keep your existing icons
+  Trash2,
+} from "lucide-react";
 
 export default function ResearchLibrary() {
   const fileInputRef = useRef(null);
+
+  const [deletingId, setDeletingId] = useState(null);
 
   const [selectedFile, setSelectedFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -145,6 +151,29 @@ useEffect(() => {
     (total, doc) => total + doc.chunkCount,
     0
   );
+
+  async function handleDelete(paperId) {
+  const confirmed = window.confirm(
+    "Are you sure you want to delete this document? This action cannot be undone."
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setDeletingId(paperId);
+    setUploadError("");
+
+    await deleteDocument(paperId);
+
+    setDocuments((previousDocuments) =>
+      previousDocuments.filter((doc) => doc.id !== paperId)
+    );
+  } catch (error) {
+    setUploadError(error.message);
+  } finally {
+    setDeletingId(null);
+  }
+}
 
   return (
     <div className="research-library">
@@ -448,6 +477,18 @@ useEffect(() => {
                 <span>{document.pageCount ?? "—"}</span>
 
                 <span>{document.chunkCount ?? "—"}</span>
+                <button
+                    className="delete-document-btn"
+                    onClick={() => handleDelete(document.id)}
+                    disabled={deletingId === document.id}
+                    title="Delete document"
+>
+                    {deletingId === document.id ? (
+                    <Clock3 size={17} />
+                    ) : (
+                    <Trash2 size={17} />
+                    )}
+                </button>
 
                 <span
                   className={`index-status ${document.status}`}
@@ -497,4 +538,5 @@ useEffect(() => {
 
     </div>
   );
+
 }

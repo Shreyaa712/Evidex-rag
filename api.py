@@ -2,14 +2,33 @@ import json
 import uuid
 from pathlib import Path
 
-from src.config import RAW_DIR, PROCESSED_DIR
+from src.config import RAW_DIR, PROCESSED_DIR, PAPERS_META_PATH
 from src.ingestion.pdf_parser import process_single_pdf
-from src.retrieval.vector_store import get_collection, index_chunks
+from src.retrieval.vector_store import (
+    get_collection,
+    index_chunks,
+    delete_paper_chunks,
+)
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from src.generation.answer import answer
+
+
+def find_pdf_by_paper_id(paper_id: str):
+    """Find the exact raw PDF matching a paper ID."""
+    from src.ingestion.pdf_parser import calculate_file_hash
+
+    if not RAW_DIR.exists():
+        return None
+
+    for pdf_path in RAW_DIR.glob("*.pdf"):
+        if calculate_file_hash(pdf_path)[:12] == paper_id:
+            return pdf_path
+
+    return None
+
 
 app = FastAPI(
     title="Evidex API",
@@ -21,7 +40,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://localhost:5173"],
-    allow_methods=["POST", "GET"],
+    allow_methods=["POST", "GET" ,"DELETE"],
     allow_headers=["*"],
 )
 
@@ -164,6 +183,63 @@ def get_documents():
         "total_documents": len(documents),
         "documents": documents,
     }
+
+
+@app.delete("/documents/{paper_id}")
+def delete_document(paper_id: str):
+    processed_path = PROCESSED_DIR / f"{paper_id}.json"
+
+    if not processed_path.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found."
+        )
+
+    try:
+        with processed_path.open("r", encoding="utf-8") as f:
+            paper_data = json.load(f)
+    except (json.JSONDecodeError, OSError):
+        raise HTTPException(
+            status_code=500,
+            detail="Could not read document data."
+        )
+
+    if paper_data.get("paper_id") != paper_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Document ID mismatch."
+        )
+
+    raw_pdf_path = find_pdf_by_paper_id(paper_id)
+
+    remaining_chunks = delete_paper_chunks(paper_id)
+
+    processed_path.unlink()
+
+    if raw_pdf_path is not None:
+        raw_pdf_path.unlink()
+
+    if PAPERS_META_PATH.exists():
+        with PAPERS_META_PATH.open("r", encoding="utf-8") as f:
+            papers = json.load(f)
+
+        if isinstance(papers, list):
+            papers = [
+                paper for paper in papers
+                if paper.get("paper_id") != paper_id
+            ]
+
+            with PAPERS_META_PATH.open("w", encoding="utf-8") as f:
+                json.dump(papers, f, indent=4, ensure_ascii=False)
+
+    return {
+        "message": "Document deleted successfully.",
+        "paper_id": paper_id,
+        "remaining_indexed_chunks": remaining_chunks
+    }
+
+
+
 
     
 

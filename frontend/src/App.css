@@ -1516,3 +1516,25 @@ button {
     flex-wrap: wrap;
   }
 }
+
+.delete-document-btn {
+  background: transparent;
+  border: none;
+  color: #ef6b6b;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease;
+}
+
+.delete-document-btn:hover {
+  background: rgba(239, 107, 107, 0.12);
+}
+
+.delete-document-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

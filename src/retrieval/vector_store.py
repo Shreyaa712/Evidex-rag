@@ -58,3 +58,14 @@ def index_chunks(chunks, collection, batch_size=128):
         )
 
     return collection.count()
+
+def delete_paper_chunks(paper_id, collection=None):
+    """Delete all indexed chunks belonging to one paper."""
+    if collection is None:
+        collection = get_collection(reset=False)
+
+    collection.delete(
+        where={"paper_id": paper_id}
+    )
+
+    return collection.count()
