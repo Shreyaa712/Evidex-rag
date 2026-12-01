@@ -179,8 +179,10 @@ def process_single_pdf(pdf_path: Path) -> dict:
     # 4. Validate chunks.
     validate_chunks(chunks)
 
-    # 5. Save this paper's processed record.
+    
+    # 5. Prepare the processed record and metadata.
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+    PAPERS_META_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     record = {
         "paper_id": paper_id,
@@ -190,10 +192,39 @@ def process_single_pdf(pdf_path: Path) -> dict:
     }
 
     output_path = PROCESSED_DIR / f"{paper_id}.json"
-    output_path.write_text(
-        json.dumps(record, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
+    metadata_temp_path = PAPERS_META_PATH.with_suffix(".json.tmp")
+    output_temp_path = output_path.with_suffix(".json.tmp")
+
+    existing_metadata = []
+    if PAPERS_META_PATH.exists():
+        existing_metadata = json.loads(
+            PAPERS_META_PATH.read_text(encoding="utf-8")
+        )
+
+    existing_metadata.append(document_metadata)
+
+    try:
+        # Write temporary files first.
+        output_temp_path.write_text(
+            json.dumps(record, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+        metadata_temp_path.write_text(
+            json.dumps(existing_metadata, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+        # Replace the actual files only after both writes succeed.
+        output_temp_path.replace(output_path)
+        metadata_temp_path.replace(PAPERS_META_PATH)
+
+    except Exception:
+        output_temp_path.unlink(missing_ok=True)
+        metadata_temp_path.unlink(missing_ok=True)
+        output_path.unlink(missing_ok=True)
+        raise
+
 
     # 6. Add metadata without overwriting existing papers.
     PAPERS_META_PATH.parent.mkdir(parents=True, exist_ok=True)

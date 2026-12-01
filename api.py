@@ -140,10 +140,46 @@ async def upload_pdf(file: UploadFile = File(...)):
     not in {"references", "acknowledgements"}
 ]
 
-    # 7. Add only this paper's chunks to ChromaDB.
+    
+    # 7. Add this paper's chunks to ChromaDB.
     collection = get_collection(reset=False)
-    total_chunks = index_chunks(chunks, collection)
-    get_index(rebuild=True)
+
+    try:
+        total_chunks = index_chunks(chunks, collection)
+        get_index(rebuild=True)
+
+    except Exception as error:
+        # Roll back partially indexed chunks.
+        delete_paper_chunks(result["paper_id"], collection)
+
+        # Remove processed JSON.
+        processed_path.unlink(missing_ok=True)
+
+        # Remove the paper from metadata.
+        if PAPERS_META_PATH.exists():
+            papers = json.loads(
+                PAPERS_META_PATH.read_text(encoding="utf-8")
+            )
+            papers = [
+                paper for paper in papers
+                if paper.get("paper_id") != result["paper_id"]
+            ]
+            PAPERS_META_PATH.write_text(
+                json.dumps(papers, indent=4, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
+        # Remove uploaded PDF.
+        saved_path.unlink(missing_ok=True)
+
+        # Rebuild BM25 without the failed upload.
+        get_index(rebuild=True)
+
+        raise HTTPException(
+            status_code=500,
+            detail="PDF indexing failed. Upload was rolled back."
+        ) from error
+
 
     # 8. Return upload details.
     return {
