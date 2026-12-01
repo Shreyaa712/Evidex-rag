@@ -12,6 +12,7 @@ from src.retrieval.vector_store import (
 from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from src.retrieval.bm25 import get_index
 
 from src.generation.answer import answer
 
@@ -142,6 +143,7 @@ async def upload_pdf(file: UploadFile = File(...)):
     # 7. Add only this paper's chunks to ChromaDB.
     collection = get_collection(reset=False)
     total_chunks = index_chunks(chunks, collection)
+    get_index(rebuild=True)
 
     # 8. Return upload details.
     return {
@@ -213,6 +215,7 @@ def delete_document(paper_id: str):
     raw_pdf_path = find_pdf_by_paper_id(paper_id)
 
     remaining_chunks = delete_paper_chunks(paper_id)
+    get_index(rebuild=True)
 
     processed_path.unlink()
 

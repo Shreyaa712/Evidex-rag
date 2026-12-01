@@ -86,11 +86,23 @@ def call_llm(system_prompt, user_prompt):
     return response.choices[0].message.content.strip()
 
 
+
 def answer(question):
     """Return {'answer': str, 'sources': [...]} for a question."""
     hits = retrieve(question)
+
+    no_answer = "I could not find this in the provided papers."
+
     if not hits:
-        return {"answer": "I could not find this in the provided papers.", "sources": []}
+        return {"answer": no_answer, "sources": []}
 
     text = call_llm(SYSTEM_PROMPT, build_prompt(question, hits))
-    return {"answer": text, "sources": sources_for(hits)}
+
+    # Don't return citations when the LLM cannot find an answer.
+    if no_answer.lower() in text.lower():
+        return {"answer": no_answer, "sources": []}
+
+    return {
+        "answer": text,
+        "sources": sources_for(hits)
+    }
