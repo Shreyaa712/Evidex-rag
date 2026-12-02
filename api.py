@@ -1,3 +1,4 @@
+import os
 import json
 import uuid
 from pathlib import Path
@@ -36,15 +37,28 @@ app = FastAPI(
     description="Ask questions across research papers. Answers cite paper and page.",
     version="0.1.0",
 )
+from dotenv import load_dotenv
 
+load_dotenv()
 # Lets a browser frontend (React, etc.) on another port call this API.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://localhost:5173"],
-    allow_methods=["POST", "GET" ,"DELETE"],
-    allow_headers=["*"],
+# Allow frontend origins configured through environment variables.
+origins = os.getenv(
+    "CORS_ORIGINS",
+    "http://localhost:3000,http://localhost:5173"
 )
 
+allowed_origins = [
+    origin.strip()
+    for origin in origins.split(",")
+    if origin.strip()
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=allowed_origins,
+    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 class QuestionRequest(BaseModel):
     question: str = Field(..., min_length=3, max_length=500)
@@ -250,10 +264,14 @@ def delete_document(paper_id: str):
 
     raw_pdf_path = find_pdf_by_paper_id(paper_id)
 
-    remaining_chunks = delete_paper_chunks(paper_id)
-    get_index(rebuild=True)
-
+    # Remove the processed document first.
     processed_path.unlink()
+
+    # Remove its chunks from ChromaDB.
+    remaining_chunks = delete_paper_chunks(paper_id)
+
+    # Rebuild BM25 using only the remaining documents.
+    get_index(rebuild=True)
 
     if raw_pdf_path is not None:
         raw_pdf_path.unlink()

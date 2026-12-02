@@ -1,9 +1,9 @@
-
+fastapi
+uvicorn
+python-multipart
+python-dotenv
 pymupdf
 sentence-transformers
 chromadb
-pytest
 groq
-python-dotenvfastapi
-uvicorn [0.54.0]
-python-multipart
+pytest

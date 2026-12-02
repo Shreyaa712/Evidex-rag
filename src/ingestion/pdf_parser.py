@@ -235,7 +235,6 @@ def process_single_pdf(pdf_path: Path) -> dict:
             PAPERS_META_PATH.read_text(encoding="utf-8")
         )
 
-    existing_metadata.append(document_metadata)
 
     PAPERS_META_PATH.write_text(
         json.dumps(existing_metadata, ensure_ascii=False, indent=2),
