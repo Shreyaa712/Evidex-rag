@@ -17,6 +17,8 @@ from src.retrieval.bm25 import get_index
 
 from src.generation.answer import answer
 
+MAX_UPLOAD_SIZE =  25 * 1024 * 1024  # 25 MB
+
 
 def find_pdf_by_paper_id(paper_id: str):
     """Find the exact raw PDF matching a paper ID."""
@@ -93,6 +95,7 @@ def ask(request: QuestionRequest):
     return result
 
 
+
 @app.post("/upload")
 async def upload_pdf(file: UploadFile = File(...)):
     # 1. Check file extension.
@@ -102,10 +105,10 @@ async def upload_pdf(file: UploadFile = File(...)):
             detail="Only PDF files are allowed."
         )
 
-    # 2. Create the raw directory if it doesn't exist.
+    # 2. Create the raw directory.
     RAW_DIR.mkdir(parents=True, exist_ok=True)
 
-    # 3. Keep the original filename, avoiding overwrites.
+    # 3. Avoid overwriting existing files.
     original_name = Path(file.filename).name
     saved_path = RAW_DIR / original_name
 
@@ -113,16 +116,35 @@ async def upload_pdf(file: UploadFile = File(...)):
         saved_path = RAW_DIR / f"{uuid.uuid4().hex}_{original_name}"
 
     try:
-        # 4. Save the uploaded PDF.
-        content = await file.read()
+        # 4. Save and validate the uploaded PDF.
+        file_size = 0
+        pdf_header = b""
 
-        if not content:
+        with saved_path.open("wb") as destination:
+            while True:
+                chunk = await file.read(1024 * 1024)
+
+                if not chunk:
+                    break
+
+                file_size += len(chunk)
+
+                if file_size > MAX_UPLOAD_SIZE:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="PDF exceeds the maximum upload size of 25 MB."
+                    )
+
+                if len(pdf_header) < 1024:
+                    pdf_header += chunk[:1024 - len(pdf_header)]
+
+                destination.write(chunk)
+
+        if not pdf_header or b"%PDF-" not in pdf_header:
             raise HTTPException(
                 status_code=400,
-                detail="The uploaded file is empty."
+                detail="Invalid PDF file."
             )
-
-        saved_path.write_bytes(content)
 
         # 5. Run the existing ingestion pipeline.
         result = process_single_pdf(saved_path)
@@ -142,20 +164,19 @@ async def upload_pdf(file: UploadFile = File(...)):
             detail="Could not process this PDF."
         ) from error
 
-    # 6. Load the newly generated chunks.
+    # 6. Load the generated chunks.
     processed_path = PROCESSED_DIR / f"{result['paper_id']}.json"
 
     with processed_path.open("r", encoding="utf-8") as f:
         paper_data = json.load(f)
 
     chunks = [
-    chunk for chunk in paper_data["chunks"]
-    if (chunk.get("section_heading") or "").strip().lower()
-    not in {"references", "acknowledgements"}
-]
+        chunk for chunk in paper_data["chunks"]
+        if (chunk.get("section_heading") or "").strip().lower()
+        not in {"references", "acknowledgements"}
+    ]
 
-    
-    # 7. Add this paper's chunks to ChromaDB.
+    # 7. Index chunks in ChromaDB.
     collection = get_collection(reset=False)
 
     try:
@@ -163,13 +184,10 @@ async def upload_pdf(file: UploadFile = File(...)):
         get_index(rebuild=True)
 
     except Exception as error:
-        # Roll back partially indexed chunks.
         delete_paper_chunks(result["paper_id"], collection)
 
-        # Remove processed JSON.
         processed_path.unlink(missing_ok=True)
 
-        # Remove the paper from metadata.
         if PAPERS_META_PATH.exists():
             papers = json.loads(
                 PAPERS_META_PATH.read_text(encoding="utf-8")
@@ -183,17 +201,13 @@ async def upload_pdf(file: UploadFile = File(...)):
                 encoding="utf-8",
             )
 
-        # Remove uploaded PDF.
         saved_path.unlink(missing_ok=True)
-
-        # Rebuild BM25 without the failed upload.
         get_index(rebuild=True)
 
         raise HTTPException(
             status_code=500,
             detail="PDF indexing failed. Upload was rolled back."
         ) from error
-
 
     # 8. Return upload details.
     return {
@@ -204,7 +218,6 @@ async def upload_pdf(file: UploadFile = File(...)):
         "chunk_count": result["chunk_count"],
         "total_indexed_chunks": total_chunks,
     }
-
 
 @app.get("/documents")
 def get_documents():
@@ -294,9 +307,3 @@ def delete_document(paper_id: str):
         "paper_id": paper_id,
         "remaining_indexed_chunks": remaining_chunks
     }
-
-
-
-
-    
-

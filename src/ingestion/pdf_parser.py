@@ -226,21 +226,6 @@ def process_single_pdf(pdf_path: Path) -> dict:
         raise
 
 
-    # 6. Add metadata without overwriting existing papers.
-    PAPERS_META_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    existing_metadata = []
-    if PAPERS_META_PATH.exists():
-        existing_metadata = json.loads(
-            PAPERS_META_PATH.read_text(encoding="utf-8")
-        )
-
-
-    PAPERS_META_PATH.write_text(
-        json.dumps(existing_metadata, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-
     return {
         "paper_id": paper_id,
         "paper_name": pdf_path.name,

@@ -5,7 +5,7 @@ using only those chunks, with citations.
 import os
 from dotenv import load_dotenv
 from groq import Groq
-from src.retrieval.hybrid import hybrid_search
+from src.retrieval.rerank import reranked_hybrid_search
 
 TOP_K = 5
 
@@ -73,8 +73,12 @@ def sources_for(hits):
 
 
 def retrieve(question, k=TOP_K):
-    """Get the top chunks using the hybrid search you already built."""
-    return hybrid_search(question, k=k)
+    """Retrieve hybrid candidates and rerank them using a cross-encoder."""
+    return reranked_hybrid_search(
+        question, 
+        k=k,
+        candidates=20,
+    )
 
 
 load_dotenv()
