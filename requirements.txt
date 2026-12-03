@@ -7,3 +7,4 @@ sentence-transformers
 chromadb
 groq
 pytest
+rank-bm25

@@ -19,8 +19,15 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Research paper PDFs and generated data
+# Ignore raw PDFs by default
 data/raw/*.pdf
+
+# Include Evidex demo research papers
+!data/raw/01_rag_lewis_2020.pdf
+!data/raw/02_dense_retrieval_karpukhin_2020.pdf
+!data/raw/03_beir_thakur_2021.pdf
+!data/raw/04_lost_in_the_middle_liu_2023.pdf
+!data/raw/05_ragas_es_2023.pdf
 data/processed/
 
 # ChromaDB database
