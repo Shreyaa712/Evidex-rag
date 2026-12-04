@@ -11,28 +11,36 @@ Features:
 - Paper library: upload, list, and delete papers from the web interface. Uploads are validated, deduplicated by content hash, and rolled back if indexing fails.
 - Evaluation harness: measures retrieval quality (Precision@K, Recall@K, Hit@K, MRR) for each retrieval method on a labeled query set.
 
-Architecture
 
-            ┌──────────────┐
-  PDF ───►  │ Ingestion    │  PyMuPDF extraction → cleaning → section-aware
-            │              │  chunking (150 words, 30 overlap) → validation
-            └──────┬───────┘
-                   │
-      ┌────────────┴─────────────┐
-      ▼                          ▼
-┌───────────────┐        ┌───────────────┐
-│ Dense search  │        │ BM25 search   │  ChromaDB (cosine) with
-│ (ChromaDB)    │        │ (in-memory)   │  all-MiniLM-L6-v2 embeddings
-└───────┬───────┘        └───────┬───────┘
-        └───────────┬────────────┘
-                    ▼
-          Reciprocal Rank Fusion        top 20 candidates
-                    ▼
-          Cross-encoder reranking       ms-marco-MiniLM-L-6-v2 → top 5
-                    ▼
-          LLM answer with citations     Groq · openai/gpt-oss-120b
-                    ▼
-          FastAPI  ──►  React frontend
+## Architecture
+
+```mermaid
+flowchart TD
+    A[PDF Upload] --> B[Ingestion Pipeline]
+    B --> C[PyMuPDF Extraction]
+    C --> D[Cleaning]
+    D --> E[Section-aware Chunking]
+    E --> F[Validation]
+
+    F --> G[Dense Search]
+    F --> H[BM25 Search]
+
+    G --> I[Reciprocal Rank Fusion]
+    H --> I
+
+    I --> J[Top 20 Candidates]
+    J --> K[Cross-Encoder Reranking]
+    K --> L[Top 5 Results]
+    L --> M[Groq LLM]
+    M --> N[Answer with Citations]
+
+    N --> O[FastAPI]
+    O --> P[React Frontend]
+
+    G -.-> Q[ChromaDB + all-MiniLM-L6-v2]
+    H -.-> R[In-memory BM25 Index]
+```
+
           
 Tech stack
 | Layer | Tools |
