@@ -14,35 +14,30 @@ Features:
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    A[PDF Upload] --> B[Ingestion Pipeline]
-    B --> C[PyMuPDF Extraction]
-    C --> D[Cleaning]
-    D --> E[Section-aware Chunking]
-    E --> F[Validation]
-
-    F --> G[Dense Search]
-    F --> H[BM25 Search]
-
-    G --> I[Reciprocal Rank Fusion]
-    H --> I
-
-    I --> J[Top 20 Candidates]
-    J --> K[Cross-Encoder Reranking]
-    K --> L[Top 5 Results]
-    L --> M[Groq LLM]
-    M --> N[Answer with Citations]
-
-    N --> O[FastAPI]
-    O --> P[React Frontend]
-
-    G -.-> Q[ChromaDB + all-MiniLM-L6-v2]
-    H -.-> R[In-memory BM25 Index]
+```text
+            ┌──────────────┐
+  PDF ───►  │ Ingestion    │  PyMuPDF extraction → cleaning → section-aware
+            │              │  chunking (150 words, 30 overlap) → validation
+            └──────┬───────┘
+                   │
+      ┌────────────┴─────────────┐
+      ▼                          ▼
+┌───────────────┐        ┌───────────────┐
+│ Dense search  │        │ BM25 search   │  ChromaDB (cosine) with
+│ (ChromaDB)    │        │ (in-memory)   │  all-MiniLM-L6-v2 embeddings
+└───────┬───────┘        └───────┬───────┘
+        └───────────┬────────────┘
+                    ▼
+          Reciprocal Rank Fusion        top 20 candidates
+                    ▼
+          Cross-encoder reranking       ms-marco-MiniLM-L-6-v2 → top 5
+                    ▼
+          LLM answer with citations     Groq · openai/gpt-oss-120b
+                    ▼
+          FastAPI  ──►  React frontend
 ```
 
-          
-Tech stack
+## Tech Stack
 | Layer | Tools |
 |---|---|
 | Backend API | Python 3.12, FastAPI, Uvicorn, Pydantic |
@@ -55,3 +50,42 @@ Tech stack
 | Frontend | React 19, Vite, lucide-react, react-router-dom |
 | Testing | pytest |
 
+
+
+## Project Structure
+
+```text
+evidex-rag/
+├── api.py                      # FastAPI app: /ask, /upload, /documents, /health
+├── src/
+│   ├── config.py               # Paths and chunking settings
+│   ├── ingestion/
+│   │   ├── pdf_parser.py       # PDF → pages → chunks → JSON records
+│   │   ├── cleaner.py          # Text cleaning
+│   │   ├── chunker.py          # Section-aware word chunking
+│   │   └── validate.py         # Chunk contract checks
+│   ├── retrieval/
+│   │   ├── embeddings.py       # Sentence-transformer embeddings
+│   │   ├── vector_store.py     # ChromaDB collection management
+│   │   ├── vector_search.py    # Dense search
+│   │   ├── bm25.py             # BM25 keyword search
+│   │   ├── hybrid.py           # Reciprocal Rank Fusion
+│   │   ├── rerank.py           # Cross-encoder reranking
+│   │   ├── build_index.py      # Builds the vector index
+│   │   └── evaluate.py         # Retrieval metrics
+│   └── generation/
+│       └── answer.py           # Prompting, citation rules, LLM call
+├── data/
+│   ├── raw/                    # Input PDFs
+│   ├── processed/              # Generated chunk records (git-ignored)
+│   ├── papers.json             # Paper metadata
+│   └── evaluation/
+│       └── mini_queries.json   # 30 labeled evaluation queries
+├── tests/                      # pytest suite
+└── frontend/                   # React + Vite interface
+```
+
+## Prerequisites
+- Python 3.12
+- Node.js 20.19+ or 22.12+ (required by Vite 8, for the frontend)
+- Groq API key (console.groq.com)
